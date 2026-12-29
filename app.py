@@ -7,9 +7,20 @@ from src.knowledge_base import KnowledgeBase
 from src.llm import generate_answer
 
 load_dotenv()
-st.set_page_config(page_title="GenAI Customer Service Bot", page_icon="🤖")
-st.title("🤖 GenAI Customer Service Bot")
-st.caption("Ask questions about the sample FAQ or upload your own business documents.")
+st.set_page_config(page_title="Northstar | AI Support", page_icon="✦", layout="wide")
+st.markdown("""
+<style>
+.stApp {background: radial-gradient(circle at 10% 0%, #172b50 0, #0b1426 42%, #080e1b 100%); color:#edf4ff;}
+.block-container {max-width: 1080px; padding-top: 2rem; padding-bottom: 3rem;}
+.hero {padding: 1.5rem 1.7rem; border:1px solid #29456c; border-radius:22px; background:linear-gradient(120deg,rgba(25,57,96,.85),rgba(12,27,48,.8)); margin-bottom:1.2rem;}
+.hero h1 {font-size:2.2rem; margin:0; color:#f4f8ff;}
+.hero p {color:#b9cbe2; margin:.45rem 0 0 0;}
+div[data-testid="stChatMessage"] {border:1px solid rgba(120,160,210,.18); border-radius:16px; background:rgba(18,32,54,.62); padding:.8rem 1rem;}
+div[data-testid="stSidebar"] {background:#0d192b;}
+.stButton>button {border-radius:12px; border:1px solid #31547d; background:#142a46; color:#eaf4ff;}
+</style>
+""", unsafe_allow_html=True)
+
 SAMPLE = Path("data/sample_faq.md")
 
 
@@ -18,60 +29,103 @@ def read_sample():
     return SAMPLE.read_bytes() if SAMPLE.exists() else b""
 
 
-if "chunks" not in st.session_state:
+def make_initial_chunks():
     base = KnowledgeBase()
     if read_sample():
         base.add_document("sample_faq.md", read_sample())
-    st.session_state.chunks = base.chunks
+    return base.chunks
+
+
+if "chunks" not in st.session_state:
+    st.session_state.chunks = make_initial_chunks()
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "pending_question" not in st.session_state:
+    st.session_state.pending_question = None
+
+st.markdown("""
+<div class="hero">
+  <h1>✦ Northstar AI Support</h1>
+  <p>Your intelligent customer-service assistant · Answers grounded in your business knowledge</p>
+</div>
+""", unsafe_allow_html=True)
 
 with st.sidebar:
-    st.header("Knowledge base")
-    files = st.file_uploader("Upload PDF, TXT or Markdown", type=["pdf", "txt", "md"], accept_multiple_files=True)
-    if st.button("Index uploaded documents"):
+    st.markdown("## Knowledge center")
+    st.caption("Add approved business documents to extend the assistant's knowledge.")
+    uploads = st.file_uploader("Upload PDF, TXT or Markdown", type=["pdf", "txt", "md", "markdown"], accept_multiple_files=True)
+    if st.button("Index documents", use_container_width=True):
         kb = KnowledgeBase(st.session_state.chunks)
-        count = 0
-        for file in files or []:
+        total = 0
+        for file in uploads or []:
             try:
-                count += kb.add_document(file.name, file.getvalue())
+                total += kb.add_document(file.name, file.getvalue())
             except Exception as exc:
-                st.error(f"{file.name}: {exc}")
+                st.error(f"Could not read {file.name}: {exc}")
         st.session_state.chunks = kb.chunks
-        st.success(f"Added {count} text chunk(s).")
+        st.success(f"Indexed {total} text chunk(s).")
+    st.divider()
+    st.markdown("### Runtime")
     if os.getenv("OPENAI_API_KEY", "").strip():
-        st.success("OpenAI generation enabled")
+        st.success("LLM mode configured")
     else:
-        st.info("Retrieval-only mode: add OPENAI_API_KEY to enable generated answers.")
-    if st.button("Clear chat"):
+        st.info("Retrieval-only demo mode")
+    st.caption(f"Knowledge chunks: {len(st.session_state.chunks)}")
+    if st.button("Clear conversation", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
+
+if not st.session_state.messages:
+    st.markdown("### Welcome! How can I help today?")
+    st.caption("Try one of these example questions to explore the sample support knowledge base.")
+    cols = st.columns(3)
+    examples = [
+        "How long does delivery take?",
+        "What is the return policy?",
+        "How does the warranty work?",
+    ]
+    for col, prompt in zip(cols, examples):
+        with col:
+            if st.button(prompt, use_container_width=True):
+                st.session_state.pending_question = prompt
+                st.rerun()
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-question = st.chat_input("How can we help?")
+question = st.chat_input("Ask about orders, returns, refunds or warranty…")
+if st.session_state.pending_question:
+    question = st.session_state.pending_question
+    st.session_state.pending_question = None
+
 if question:
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
         st.markdown(question)
-    matches = KnowledgeBase(st.session_state.chunks).retrieve(question, 3)
-    with st.chat_message("assistant"):
+
+    matches = KnowledgeBase(st.session_state.chunks).retrieve(question, top_k=3)
+    with st.chat_message("assistant", avatar="✦"):
         if not matches:
-            answer = "I couldn't find that information in the available documents. Please contact the business support team."
+            answer = ("I couldn't find that information in the available documents. "
+                      "Please contact the business support team for confirmation.")
             st.markdown(answer)
         else:
-            context = "\n\n".join(f"[{c.source}] {c.text}" for c, _ in matches)
+            context = "\\n\\n".join(f"[Source: {chunk.source}] {chunk.text}" for chunk, _ in matches)
             try:
                 answer = generate_answer(question, context)
             except RuntimeError:
-                answer = "I found these relevant passages. Add an OpenAI API key to enable generated answers.\n\n" + "\n\n".join(f"> {c.text}" for c, _ in matches)
+                answer = ("**Knowledge-base matches**\\n\\n"
+                          "The app is in retrieval-only mode. Configure an OpenAI API key "
+                          "to enable generated answers.\\n\\n"
+                          + "\\n\\n".join(f"> {chunk.text}" for chunk, _ in matches))
             except Exception:
-                answer = "The answer service is temporarily unavailable. Here are the retrieved passages:\n\n" + "\n\n".join(f"> {c.text}" for c, _ in matches)
+                answer = ("The AI answer service is temporarily unavailable. Here are the "
+                          "relevant passages instead:\\n\\n"
+                          + "\\n\\n".join(f"> {chunk.text}" for chunk, _ in matches))
             st.markdown(answer)
-            with st.expander("Retrieved sources"):
-                for c, score in matches:
-                    st.caption(f"{c.source} · relevance {score:.3f}")
-                    st.write(c.text)
+            with st.expander("View retrieved sources"):
+                for chunk, score in matches:
+                    st.caption(f"{chunk.source} · relevance score {score:.3f}")
+                    st.write(chunk.text)
         st.session_state.messages.append({"role": "assistant", "content": answer})
