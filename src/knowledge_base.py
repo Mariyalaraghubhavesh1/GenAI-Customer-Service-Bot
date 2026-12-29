@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from sklearn.feature_extraction.text import TfidfVectorizer
+import re
 from sklearn.metrics.pairwise import cosine_similarity
 
 
@@ -56,7 +57,22 @@ class KnowledgeBase:
         self.vectorizer = self.matrix = None
         if not self.chunks:
             return
-        vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
+        def normalize_tokens(text):
+            # Lightweight normalization helps match common singular/plural forms.
+            words = re.findall(r"[a-zA-Z]+", text.lower())
+            normalized = []
+            for word in words:
+                if len(word) > 4 and word.endswith("ies"):
+                    word = word[:-3] + "y"
+                elif len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+                    word = word[:-1]
+                normalized.append(word)
+            return normalized
+
+        vectorizer = TfidfVectorizer(
+            tokenizer=normalize_tokens, token_pattern=None,
+            stop_words="english", ngram_range=(1, 2)
+        )
         try:
             self.matrix = vectorizer.fit_transform([c.text for c in self.chunks])
             self.vectorizer = vectorizer
