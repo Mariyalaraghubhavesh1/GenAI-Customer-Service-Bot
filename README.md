@@ -41,7 +41,7 @@ Start:
 streamlit run app.py
 ```
 
-## Tests
+## Deployment\n\nSee [docs/RUN_AND_DEPLOY.md](docs/RUN_AND_DEPLOY.md) for local setup and Streamlit Community Cloud deployment steps.\n\n## Interview preparation\n\nSee [docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md) for project explanations and technical interview questions.\n\n## Tests
 ```bash
 python -m unittest discover -s tests -v
 ```
