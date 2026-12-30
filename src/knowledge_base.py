@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 
 from sklearn.feature_extraction.text import TfidfVectorizer
-import re
 from sklearn.metrics.pairwise import cosine_similarity
 
 
