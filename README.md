@@ -1,10 +1,13 @@
 # GenAI Customer Service Bot
 
+[![Python project checks](https://github.com/Mariyalaraghubhavesh1/GenAI-Customer-Service-Bot/actions/workflows/python-checks.yml/badge.svg)](https://github.com/Mariyalaraghubhavesh1/GenAI-Customer-Service-Bot/actions/workflows/python-checks.yml) · [Source code](app.py) · [Interview Q&A](docs/INTERVIEW_QA.md) · [MIT License](LICENSE)
+
 A Python and Streamlit customer-support assistant that retrieves relevant information from business documents and optionally uses an OpenAI chat model to generate grounded answers.
 
 ## Features
+
 - Streamlit chat interface with conversation history
-- Upload PDF, TXT and Markdown knowledge documents
+- Upload PDF, TXT, and Markdown knowledge documents
 - TF-IDF retrieval over overlapping document chunks
 - Optional OpenAI-powered answer generation
 - Source passages displayed with answers
@@ -12,6 +15,7 @@ A Python and Streamlit customer-support assistant that retrieves relevant inform
 - Offline unit tests and GitHub Actions
 
 ## Architecture
+
 ```text
 Customer question -> Streamlit -> Document chunking -> TF-IDF retrieval
                                       |                       |
@@ -23,34 +27,58 @@ Customer question -> Streamlit -> Document chunking -> TF-IDF retrieval
 ```
 
 ## Stack
-Python, Streamlit, scikit-learn, OpenAI SDK, pypdf, python-dotenv.
+
+Python, Streamlit, scikit-learn, OpenAI SDK, pypdf, and python-dotenv.
 
 ## Run locally
+
 ```bash
 git clone https://github.com/Mariyalaraghubhavesh1/GenAI-Customer-Service-Bot.git
 cd GenAI-Customer-Service-Bot
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
 Copy `.env.example` to `.env` and add your own `OPENAI_API_KEY` to enable generated answers. Never commit the real key. Without a key, the app displays retrieved source passages.
 
-Start:
+Start the app:
+
 ```bash
 streamlit run app.py
 ```
 
-## Deployment\n\nSee [docs/RUN_AND_DEPLOY.md](docs/RUN_AND_DEPLOY.md) for local setup and Streamlit Community Cloud deployment steps.\n\n## Interview preparation\n\nSee [docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md) for project explanations and technical interview questions.\n\n## Tests
+## Deployment
+
+See [docs/RUN_AND_DEPLOY.md](docs/RUN_AND_DEPLOY.md) for deployment guidance. Live LLM answers require a valid user-supplied API key and may incur API charges.
+
+## Screenshots
+
+See [screenshot capture instructions](screenshots/README.md). Only genuine captures from the running app should be added.
+
+## Interview preparation
+
+See [Interview Q&A](docs/INTERVIEW_QA.md) for project explanations and technical questions.
+
+## Tests
+
 ```bash
 python -m unittest discover -s tests -v
 ```
 
 ## Limitations and responsible use
-The retrieval layer is a lightweight TF-IDF baseline, not a semantic embedding database. Live model responses require a valid OpenAI API key and may incur API charges. Verify business policies and answers before production use. Do not upload confidential customer information to an untrusted deployment.
+
+The retrieval layer is a lightweight TF-IDF baseline, not a semantic embedding database. Verify business policies and answers before production use. Do not upload confidential customer information to an untrusted deployment.
 
 ## Project status
-Initial implementation. The offline retrieval code and tests are provided; live LLM behavior requires user-supplied credentials. No benchmark scores are claimed.
+
+Initial implementation. Offline retrieval code and tests are provided; live LLM behavior requires user-supplied credentials. No benchmark scores are claimed.
 
 ## Author
+
 **Mariyala Raghubhavesh** · [GitHub](https://github.com/Mariyalaraghubhavesh1)
+
+## License
+
+Distributed under the [MIT License](LICENSE).
