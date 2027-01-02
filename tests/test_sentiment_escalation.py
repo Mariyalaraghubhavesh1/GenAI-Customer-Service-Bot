@@ -39,6 +39,19 @@ class EscalationTests(unittest.TestCase):
         started = datetime(2027,5,3,11,0,tzinfo=TZ)
         d = evaluate_escalation("still waiting", analyze_sentiment("still waiting"), started, now)
         self.assertEqual(d["condition"], "negative_timeout_15m")
+    def test_weekend_next_business_open_skips_to_monday(self):
+        now = datetime(2027, 5, 8, 20, tzinfo=TZ)  # Saturday
+        nxt = next_business_open(now)
+        self.assertEqual(nxt.weekday(), 0)
+        self.assertEqual(nxt.hour, 9)
+
+    def test_calm_high_risk_still_escalates(self):
+        message = "Someone accessed my account without permission"
+        decision = evaluate_escalation(message, analyze_sentiment(message), None,
+                                       datetime(2027, 5, 3, 11, tzinfo=TZ))
+        self.assertTrue(decision["escalate"])
+        self.assertEqual(decision["condition"], "high_risk_keyword")
+
     def test_audit_record_fields(self):
         d = {"escalate":True,"reason":"duplicate payment","condition":"high_risk_keyword","queue":"priority_human_review"}
         record = create_escalation_record(d, "Customer reports duplicate charge", datetime(2027,5,3,11,tzinfo=TZ))
