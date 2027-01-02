@@ -46,8 +46,12 @@ if "pending_question" not in st.session_state:
     st.session_state.pending_question = None
 if "negative_started_at" not in st.session_state:
     st.session_state.negative_started_at = None
+if "negative_conversation_summary" not in st.session_state:
+    st.session_state.negative_conversation_summary = ""
 if "escalation_records" not in st.session_state:
     st.session_state.escalation_records = []
+if "last_timeout_escalated_at" not in st.session_state:
+    st.session_state.last_timeout_escalated_at = None
 
 st.markdown("""
 <div class="hero">
@@ -122,11 +126,14 @@ if question:
     if sentiment.label in {"negative", "frustrated", "sarcastic"}:
         if st.session_state.negative_started_at is None:
             st.session_state.negative_started_at = now
-    else:
+        st.session_state.negative_conversation_summary = " | ".join(recent_user_messages)[-1000:]
+    elif sentiment.label in {"positive", "neutral"}:
         st.session_state.negative_started_at = None
+        st.session_state.negative_conversation_summary = ""
+        st.session_state.last_timeout_escalated_at = None
     decision = evaluate_escalation(question, sentiment, st.session_state.negative_started_at, now)
     record = create_escalation_record(decision, " | ".join(recent_user_messages), now)
-    if record and not any(r["activated_condition"] == record["activated_condition"] for r in st.session_state.escalation_records[-3:]):
+    if record:
         st.session_state.escalation_records.append(record)
 
     with st.chat_message("assistant", avatar="✦"):
@@ -160,3 +167,32 @@ if question:
                     st.caption(f"{chunk.source} · relevance score {score:.3f}")
                     st.write(chunk.text)
         st.session_state.messages.append({"role": "assistant", "content": answer})
+
+
+# Lightweight in-session timer. It runs only while the Streamlit session is active;
+# durable notifications require a database-backed worker in production.
+@st.fragment(run_every="15s")
+def check_negative_timeout():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    started = st.session_state.get("negative_started_at")
+    if started is None or st.session_state.get("last_timeout_escalated_at") is not None:
+        return
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    decision = evaluate_escalation(
+        "still unresolved",
+        analyze_sentiment("still waiting"),
+        started,
+        now,
+    )
+    if decision.get("escalate") and decision.get("condition") == "negative_timeout_15m":
+        record = create_escalation_record(
+            decision,
+            st.session_state.get("negative_conversation_summary", ""),
+            now,
+        )
+        st.session_state.escalation_records.append(record)
+        st.session_state.last_timeout_escalated_at = now
+        st.error("Automatic 15-minute escalation triggered: " + decision["reason"])
+
+check_negative_timeout()
