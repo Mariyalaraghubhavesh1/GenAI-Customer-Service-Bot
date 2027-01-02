@@ -5,6 +5,8 @@ import streamlit as st
 from dotenv import load_dotenv
 from src.knowledge_base import KnowledgeBase
 from src.llm import generate_answer
+from src.sentiment import analyze_sentiment
+from src.escalation import evaluate_escalation, create_escalation_record
 
 load_dotenv()
 st.set_page_config(page_title="Northstar | AI Support", page_icon="✦", layout="wide")
@@ -42,6 +44,10 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 if "pending_question" not in st.session_state:
     st.session_state.pending_question = None
+if "negative_started_at" not in st.session_state:
+    st.session_state.negative_started_at = None
+if "escalation_records" not in st.session_state:
+    st.session_state.escalation_records = []
 
 st.markdown("""
 <div class="hero">
@@ -71,6 +77,10 @@ with st.sidebar:
     else:
         st.info("Retrieval-only demo mode")
     st.caption(f"Knowledge chunks: {len(st.session_state.chunks)}")
+    st.markdown("### Escalation activity")
+    st.caption(f"Recorded escalations this session: {len(st.session_state.escalation_records)}")
+    for record in st.session_state.escalation_records[-5:]:
+        st.warning(f"{record['reason']} → {record['queue']}")
     if st.button("Clear conversation", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
@@ -104,6 +114,27 @@ if question:
     with st.chat_message("user"):
         st.markdown(question)
 
+    recent_user_messages = [m["content"] for m in st.session_state.messages if m["role"] == "user"][-6:]
+    sentiment = analyze_sentiment(question, recent_user_messages[:-1])
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    if sentiment.label in {"negative", "frustrated", "sarcastic"}:
+        if st.session_state.negative_started_at is None:
+            st.session_state.negative_started_at = now
+    else:
+        st.session_state.negative_started_at = None
+    decision = evaluate_escalation(question, sentiment, st.session_state.negative_started_at, now)
+    record = create_escalation_record(decision, " | ".join(recent_user_messages), now)
+    if record and not any(r["activated_condition"] == record["activated_condition"] for r in st.session_state.escalation_records[-3:]):
+        st.session_state.escalation_records.append(record)
+
+    with st.chat_message("assistant", avatar="✦"):
+        st.caption(f"Message analysis: **{sentiment.label}** · heuristic confidence {sentiment.confidence:.0%}")
+        if decision.get("escalate"):
+            st.error(f"Human escalation triggered: {decision['reason']} · Queue: {decision['queue']}")
+        elif decision["queue"] == "next_business_day":
+            st.info(f"Normal complaint scheduled for next working day: {decision['scheduled_for']}")
     matches = KnowledgeBase(st.session_state.chunks).retrieve(question, top_k=3)
     with st.chat_message("assistant", avatar="✦"):
         if not matches:
