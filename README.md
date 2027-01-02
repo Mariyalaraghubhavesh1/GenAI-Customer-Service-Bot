@@ -12,6 +12,9 @@ A Python and Streamlit customer-support assistant that retrieves relevant inform
 - Optional OpenAI-powered answer generation
 - Source passages displayed with answers
 - Retrieval-only fallback when no API key is configured
+- Heuristic multilingual sentiment labels: positive, neutral, negative, frustrated, urgent and sarcastic
+- High-risk escalation rules, after-hours routing and 15-minute negative-conversation timeout checks
+- Escalation audit records with reason, condition, queue and conversation summary
 - Offline unit tests and GitHub Actions
 
 ## Architecture
@@ -60,6 +63,10 @@ See [screenshot capture instructions](screenshots/README.md). Only genuine captu
 ## Interview preparation
 
 See [Interview Q&A](docs/INTERVIEW_QA.md) for project explanations and technical questions.
+
+## Sentiment and escalation
+
+See [sentiment and escalation documentation](docs/ESCALATION_AND_SENTIMENT.md) and the [internship task checklist](docs/INTERNSHIP_TASK_CHECKLIST.md). The current sentiment component is a phrase-based multilingual baseline, not a trained or calibrated model. Escalation records are session-local; exact timer execution and durable shared queues require additional infrastructure.
 
 ## Tests
 
